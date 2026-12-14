@@ -5,7 +5,7 @@ const express = require('express');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
-const ISSUER = new URL(process.env.APP_URL).origin;
+const ISSUER = new URL(process.env.MCP_ISSUER || process.env.APP_URL).origin;
 if (!ISSUER.startsWith('https://')) throw new Error('APP_URL must be HTTPS');
 const RESOURCE = ISSUER + '/mcp';
 const CALLBACK = 'https://chatgpt.com/connector_platform_oauth_redirect';
@@ -310,6 +310,10 @@ function createApp(db, upstream = UPSTREAM) {
 async function start() {
   const { Pool } = require('pg');
   const url = new URL(process.env.DATABASE_URL);
+  // Cloud's Sydney alias points to Neon. Preserve the endpoint ID and use the
+  // regional hostname covered by the Postgres certificate for SNI and TLS.
+  const alias = /^([a-z0-9-]+)\.aws-ap-southeast-2\.pg\.laravel\.cloud$/.exec(url.hostname);
+  if (alias) url.hostname = alias[1] + '.ap-southeast-2.aws.neon.tech';
   url.searchParams.set('sslmode', 'verify-full');
   // Release idle connections so Serverless Postgres can sleep. No scheduled queries.
   const pool = new Pool({connectionString: url.href, max: 2, idleTimeoutMillis: 5000,
